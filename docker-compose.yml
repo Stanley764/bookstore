@@ -1,0 +1,80 @@
+# Runs the book lending system: PostgreSQL database + ASP.NET backend + Next.js frontend.
+#
+#   docker compose up --build
+#
+# Frontend:  http://localhost:3000
+# Backend:   http://localhost:8000/health
+# Database:  postgres://bookstore:bookstore@localhost:5432/bookstore
+#
+# The database image builds the schema (init/01-schema.sql) and loads the
+# synthetic seed data (data/) on first start. Seed/schema run only against an
+# empty data directory -- remove the db_data volume to re-seed.
+
+name: book-store
+
+services:
+  database:
+    container_name: book-store-database
+    build:
+      context: ./src/database
+      dockerfile: docker/Dockerfile
+    env_file:
+      # Admin username and password (POSTGRES_USER / POSTGRES_PASSWORD).
+      - ./envs/.database.env
+    environment:
+      POSTGRES_DB: bookstore
+    ports:
+      - "5432:5432"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      # Frontend waits for this to pass before starting.
+      # $$ escapes to $ so the var is read inside the container (where the
+      # env_file/environment values are set), not interpolated by compose.
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    container_name: book-store-backend
+    build:
+      context: ./src/backend
+      dockerfile: docker/Dockerfile
+    env_file:
+      # DEV flag (gates the /docs API reference UI).
+      - ./envs/.backend.env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      # Reach the database over the compose network (service name = hostname).
+      ConnectionStrings__Default: "Host=database;Port=5432;Database=bookstore;Username=bookstore;Password=bookstore"
+      # JWT signing key for issued login tokens. Override with a real secret.
+      Jwt__Key: "dev-only-insecure-signing-key-change-me-please-0123456789"
+      Jwt__Issuer: "bookstore"
+    ports:
+      # host 8000 -> container 8080 (the aspnet image listens on 8080).
+      - "8000:8080"
+    depends_on:
+      database:
+        condition: service_healthy
+
+  frontend:
+    container_name: book-store-frontend
+    build:
+      context: ./src/frontend
+      dockerfile: docker/Dockerfile
+    environment:
+      NODE_ENV: production
+      # Next proxies browser "/api/*" calls to the backend over the compose
+      # network (service name = hostname). See src/frontend/next.config.ts.
+      BACKEND_INTERNAL_URL: http://backend:8080
+    ports:
+      - "3000:3000"
+    depends_on:
+      backend:
+        condition: service_started
+      database:
+        condition: service_healthy
+
+volumes:
+  db_data:

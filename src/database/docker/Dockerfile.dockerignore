@@ -1,0 +1,9 @@
+# Build context is src/database (see docker/Dockerfile).
+# BuildKit honors a "<dockerfile>.dockerignore" next to the Dockerfile.
+# Patterns are relative to the build context root.
+#
+# Keep the data generator and Python tooling out of the image -- the generated
+# seed script lives in init/ (02-seed.sql) and is copied with the rest of init/.
+data/generation.py
+**/__pycache__/
+*.pyc

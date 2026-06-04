@@ -1,0 +1,26 @@
+# Normalize line endings on commit; check out platform-native by default.
+* text=auto
+
+# Shell scripts and other files consumed by Linux/Docker MUST keep LF endings,
+# even when cloned on Windows. CRLF here breaks the `#!/bin/sh` shebang and the
+# script fails to run (e.g. src/database/data/load_data.sh in the DB container).
+*.sh            text eol=lf
+*.bash          text eol=lf
+Dockerfile      text eol=lf
+*.dockerfile    text eol=lf
+docker-entrypoint*  text eol=lf
+.env*           text eol=lf
+
+# Windows-specific scripts keep CRLF.
+*.bat           text eol=crlf
+*.cmd           text eol=crlf
+*.ps1           text eol=crlf
+
+# Treat common binary assets as binary (no EOL conversion).
+*.png           binary
+*.jpg           binary
+*.jpeg          binary
+*.gif           binary
+*.ico           binary
+*.pdf           binary
+*.zip           binary
